@@ -1,0 +1,135 @@
+name: CI
+
+# Every push to main and every pull request. A regression has to fail here rather than on someone's
+# phone, so all the gates below are required — none of them is advisory.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  # A new push supersedes the run in flight for the same ref; only main is allowed to finish, because
+  # its result is what tells us the default branch is green.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # Matches the jvmToolchain(21) the convention plugins in `build-logic` set on every module.
+          # A mismatch here means CI compiles against a different JDK than everyone's machine does.
+          java-version: '21'
+
+      # Deliberately not v6, and the reason is that v5 is strictly the better deal today. v6 split the
+      # caching this step exists for into two providers: the default `enhanced` one is
+      # `gradle-actions-caching`, proprietary and governed by Gradle's Terms of Use rather than the MIT
+      # license (free for public repositories like this one, but accepting those terms is a decision,
+      # not a version bump); the MIT `basic` one matches keys exactly with no fallback, so any change
+      # to the dependency set re-downloads everything. v5 is that same enhanced implementation from
+      # before it was extracted — MIT, no terms to accept — and it already runs on Node 24, so nothing
+      # about staying here is a compromise. Revisit when v6 offers something v5 does not.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          # Only main writes the shared cache, so a pull request cannot poison it for everyone else.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # There is deliberately no separate "check the lockfile" step. Dependency locking is in STRICT
+      # mode, so every step below that resolves a locked classpath — unit tests, lint, assemble —
+      # already fails on a dependency missing from that module's `gradle.lockfile`:
+      #
+      #   > Resolved 'com.google.code.gson:gson:2.11.0' which is not part of the dependency lock state
+      #
+      # A `./gradlew :bbs1:dependencies` step is worse than useless here: it prints the offending
+      # modules as FAILED and then exits 0, because `dependencies` is a report task.
+      - name: Check formatting
+        run: ./gradlew spotlessCheck
+
+      # Unqualified so every module runs its own tests — `:bbs1:testDebugUnitTest` would compile the
+      # library modules but never execute a single test of theirs.
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+
+      # warningsAsErrors is on, so a new lint warning fails the build here. Qualified to the
+      # application module because `plaza.android.application` sets `checkDependencies`, which pulls
+      # every module it depends on into this one run and report — so this covers the whole repository.
+      - name: Android lint
+        run: ./gradlew :bbs1:lintDebug
+
+      # No release pipeline yet — no signing key, nothing published — so the debug APK is what proves
+      # the app still assembles. `bundleRelease` joins this line when there is a keystore to sign it.
+      - name: Assemble debug APK
+        run: ./gradlew :bbs1:assembleDebug
+
+      # No module declares a Room database today. The gate is written against any module's `schemas/`
+      # directory rather than a fixed path, so the first module to grow one cannot add it without
+      # being noticed — the schema is checked in per version, and a codegen diff means the entity
+      # change needs either a version bump and a migration, or a deliberate re-export.
+      #
+      # `git status`, not `git diff`: a version bump writes a *new* file, and an untracked file is
+      # invisible to `git diff` — the gate would have passed in silence on exactly the change it
+      # exists to catch. `-uall` so a schema directory that is untracked in its entirety is listed
+      # file by file rather than collapsed to a directory name the pathspec then misses.
+      - name: Check the Room schema is committed
+        run: |
+          pending=$(git status --porcelain -uall -- '*/schemas/*')
+          if [ -n "$pending" ]; then
+            echo "$pending"
+            git diff -- '*/schemas/*'
+            echo "::error::The generated Room schema differs from the committed one." >&2
+            echo "Bump the database version and export the new schema, or commit the regenerated file." >&2
+            exit 1
+          fi
+
+      # Resource merging is silent about collisions: when two modules declare the same (type, name),
+      # the application module's copy wins and the library's just stops being used — no error, no
+      # warning, and the library file keeps looking editable. It has happened (`composer_emoji_recent`
+      # was declared on both sides with only the designsys one referenced), and prefixes alone cannot
+      # prevent a repeat while `composer_*` names exist in both modules. Nested `<item>` entries are
+      # skipped: they only exist inside a parent (a style, an array) and never merge on their own.
+      - name: Check no two modules declare the same res/values resource
+        run: |
+          declared=$(for dir in */src/*/res/values*; do
+            [ -d "$dir" ] || continue
+            module="${dir%%/*}"
+            grep -rhoE '<[a-z-]+ +name="[^"]+"' "$dir" \
+              | sed -E 's/^<([a-z-]+) +name="([^"]+)".*/\1 \2/' \
+              | grep -v '^item ' \
+              | sed "s/^/$module /"
+          done | sort -u)
+          dups=$(echo "$declared" | awk '{print $2, $3}' | sort | uniq -d)
+          if [ -n "$dups" ]; then
+            echo "$declared" | grep -F "$dups"
+            echo "::error::A resource name is declared by more than one module; the application module's copy silently overrides the library's." >&2
+            echo "Rename one side — the library modules prefix their resources for exactly this reason." >&2
+            exit 1
+          fi
+
+      - name: Upload test and lint reports
+        # Reports matter most when something failed, so this runs regardless of the outcome.
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: |
+            */build/reports/
+            */build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+# There is no `device-test` job here, unlike in the repository this was split out of: `:bbs1` has no
+# `src/androidTest` yet. Add the job back — emulator-runner, API 36, `:bbs1:connectedDebugAndroidTest`
+# — together with the first instrumented journey, not before it.

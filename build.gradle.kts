@@ -3,8 +3,8 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.kotlin.serialization) apply false
-    alias(libs.plugins.ksp) apply false
-    alias(libs.plugins.room) apply false
+    // No KSP or Room aliases: no module here declares a database yet. They come back with the plugin
+    // that needs them, rather than sitting here as a version nobody resolves.
     alias(libs.plugins.spotless)
 }
 
