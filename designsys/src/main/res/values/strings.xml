@@ -39,9 +39,20 @@
          application module silently override a library's string of the same name, so a shared name
          would make this file look editable when it is not. -->
     <string name="richtext_image_loading">图片加载中…</string>
+    <!-- Stands in for an image met where only text can go — running prose whose alt text is blank. -->
+    <string name="richtext_image_label">图片</string>
     <string name="richtext_image_view_full">点击查看全图</string>
     <string name="richtext_image_load_failed">图片加载失败</string>
+    <!-- The second line under 图片加载失败: why it failed, in terms of what the reader can do next.
+         See ImageLoadFailure — a challenge is worth its own wording because retrying cannot fix it
+         and opening the image in a browser can. -->
+    <string name="richtext_image_failed_challenge">图床要求人机验证，App 过不去（HTTP %1$d）</string>
+    <string name="richtext_image_failed_http">图床拒绝了这张图（HTTP %1$d）</string>
+    <string name="richtext_image_failed_unreachable">连不上图床，检查一下网络</string>
+    <string name="richtext_image_failed_timeout">连接图床超时</string>
+    <string name="richtext_image_failed_connection">连接中断</string>
     <string name="richtext_action_retry">重试</string>
+    <string name="richtext_action_open_in_browser">用浏览器打开</string>
     <string name="richtext_code_copied">代码已复制</string>
     <string name="richtext_action_copy">复制</string>
     <string name="richtext_quote_reply">@%1$s %2$s</string>
@@ -53,6 +64,11 @@
     <string name="richtext_image_skipped_action">点按加载这张图</string>
     <string name="richtext_poll_title">投票</string>
     <string name="richtext_poll_body">在帖子里查看并参与</string>
+    <!-- 折叠 with an empty <summary>. The browser labels such a block "详细信息"; this says what the
+         reader gets by tapping instead, because unlike a browser we have room for nothing else. -->
+    <string name="richtext_fold_title_fallback">折叠内容</string>
+    <string name="richtext_fold_expand">展开</string>
+    <string name="richtext_fold_collapse">收起</string>
 
     <!-- 收款码. "Ref ID" stays in the site's own Latin form: it is what the payee typed into the
          generator and what they will look for in their ledger, so translating it would break the

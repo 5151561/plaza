@@ -49,11 +49,16 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 # The request/interceptor half without Compose, for the module that owns the data-usage policy.
 coil-core = { module = "io.coil-kt.coil3:coil-core", version.ref = "coil" }
+# The network layer's own types — `HttpException`, `NetworkResponse` — which `:core` reads to say
+# why an image failed. No fetcher of its own; that is `coil-network-okhttp` below.
+coil-network-core = { module = "io.coil-kt.coil3:coil-network-core", version.ref = "coil" }
 # Declared but not yet used by any module, and that is a known gap rather than a leftover: the
 # composables in `:designsys` load avatars and post images over HTTP, and without a network fetcher
 # on the classpath Coil resolves those requests to nothing — silently, with no error. `:bbs1` needs
 # to add this and install an ImageLoader before remote images work at all.
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+# The fake `ImageLoader` engine, for tests whose layout depends on an image's size.
+coil-test = { module = "io.coil-kt.coil3:coil-test", version.ref = "coil" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]

@@ -137,6 +137,26 @@ sealed interface RichNode {
         )
     }
 
+    /**
+     * A `<details>` block — 折叠 in the site's editor — shown as a summary the reader taps to open.
+     *
+     * The same argument as [Tabs]: an unrecognised wrapper is flattened, and flattening this one
+     * puts the summary line and everything it was hiding on screen as one run-on paragraph, taking
+     * any structure inside it (a tab group, a code block) down with it.
+     *
+     * [open] mirrors the attribute of the same name. The site's editor does not write it today, so
+     * it is false on every post we have seen; it is here because the tag has it and a body that does
+     * carry it is asking for the block to start open.
+     */
+    @Serializable
+    @SerialName("fold")
+    data class Fold(
+        /** The `<summary>`, or empty when the block had none — the renderer then labels it itself. */
+        val title: String,
+        val children: List<RichNode>,
+        val open: Boolean = false,
+    ) : RichNode
+
     @Serializable
     @SerialName("list")
     data class ListBlock(
@@ -200,6 +220,26 @@ sealed interface InlineNode {
     @Serializable
     @SerialName("sticker")
     data class Sticker(
+        val url: String,
+        val alt: String?,
+    ) : InlineNode
+
+    /**
+     * An ordinary image that could not be promoted to a [RichNode.BlockImage] because it lives in a
+     * context that has no blocks — a table cell, or a sentence whose formatting wraps the image.
+     *
+     * Distinct from [Sticker] on purpose: a sticker is emoji-sized and always safe to lay into a
+     * line of text, while this is a real image whose size is unknown until it loads. The renderer
+     * decides per surface — a table cell shows a thumbnail, running text shows a link to it.
+     * Before this node existed the parsers simply dropped such images, which is how a post whose
+     * screenshots sat in a 2×2 table lost all four of them.
+     *
+     * Note for the next migration: this discriminator did not exist before 1.2.7, so a *downgrade*
+     * would fail to decode bodies cached by a newer build. Reading old rows is unaffected.
+     */
+    @Serializable
+    @SerialName("iimg")
+    data class Image(
         val url: String,
         val alt: String?,
     ) : InlineNode

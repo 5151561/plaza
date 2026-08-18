@@ -20,8 +20,9 @@ import java.time.temporal.ChronoUnit
  * The wording is Chinese and hardcoded, which is the one place this app lets a data-shaped class
  * decide copy. It holds only for a Chinese-language forum with no localised build;
  * adding a second language means moving these strings to resources and the formatting to the UI.
- * And because this module is shared, every app in this repository inherits this exact wording —
- * an app whose copy should differ has to move the strings out, not edit them here.
+ * This module is a copy of the one in https://github.com/5151561/nodyssey rather than a dependency
+ * on it, so this wording arrived with the copy and nothing there reaches it since — a change that
+ * should hold on both sides has to be made on both sides.
  */
 object TimeFormat {
 
