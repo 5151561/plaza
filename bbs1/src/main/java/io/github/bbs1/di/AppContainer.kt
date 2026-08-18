@@ -12,6 +12,9 @@ import okhttp3.OkHttpClient
 interface AppContainer {
     val instanceRepository: InstanceRepository
     val api: Bbs1Api
+
+    /** Also what Coil fetches images with; see the note on the implementation below. */
+    val okHttpClient: OkHttpClient
 }
 
 // A property delegate on Context so exactly one DataStore exists per file, per process — the
@@ -29,5 +32,11 @@ class DefaultAppContainer(context: Context) : AppContainer {
     // One client for every site: OkHttp pools connections per host on its own, and the sites share
     // nothing else (no cookies, no auth yet). The defaults — 10s connect/read — fit self-hosted
     // forums; tune here, once, if they ever don't.
-    override val api: Bbs1Api = Bbs1ApiClient(OkHttpClient(), AppDispatchers())
+    //
+    // A property rather than an argument built in place because Coil's network fetcher needs one
+    // too, and avatars and API calls go to the same hosts: sharing it means one connection pool and
+    // one set of timeouts instead of two that have to be kept in agreement. See `Bbs1App`.
+    override val okHttpClient = OkHttpClient()
+
+    override val api: Bbs1Api = Bbs1ApiClient(okHttpClient, AppDispatchers())
 }

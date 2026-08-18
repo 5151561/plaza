@@ -66,6 +66,16 @@ dependencies {
     // layer for a client whose endpoints are discovered at runtime rather than declared at compile time.
     implementation(libs.okhttp)
 
+    // The image loader `Bbs1App` installs, in three pieces: `coil-core` for the `ImageLoader` type,
+    // `coil-singleton` for the process-wide loader the composables in `:designsys` resolve to, and
+    // `coil-network-okhttp` because in Coil 3 the network fetcher is a separate artifact — without
+    // it every remote image resolves to nothing at all, silently. The Compose side arrives with
+    // `:designsys`; only an application can install a loader, so a library module cannot close this
+    // gap on its own behalf.
+    implementation(libs.coil.core)
+    implementation(libs.coil.singleton)
+    implementation(libs.coil.network.okhttp)
+
     // Local tests: plain JVM — DataStore's preferences core runs without Android, so no Robolectric.
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

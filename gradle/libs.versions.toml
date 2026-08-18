@@ -47,15 +47,18 @@ okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "androidxDatastore" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+# Only the singleton `ImageLoader` and its `SingletonImageLoader.Factory` hook — the thing every
+# `AsyncImage` that is not handed a loader of its own resolves to. An application declares this to
+# install one loader for the process; nothing else needs it.
+coil-singleton = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }
 # The request/interceptor half without Compose, for the module that owns the data-usage policy.
 coil-core = { module = "io.coil-kt.coil3:coil-core", version.ref = "coil" }
 # The network layer's own types — `HttpException`, `NetworkResponse` — which `:core` reads to say
 # why an image failed. No fetcher of its own; that is `coil-network-okhttp` below.
 coil-network-core = { module = "io.coil-kt.coil3:coil-network-core", version.ref = "coil" }
-# Declared but not yet used by any module, and that is a known gap rather than a leftover: the
-# composables in `:designsys` load avatars and post images over HTTP, and without a network fetcher
-# on the classpath Coil resolves those requests to nothing — silently, with no error. `:bbs1` needs
-# to add this and install an ImageLoader before remote images work at all.
+# Coil 3 keeps the network fetcher out of `coil-core`, so this is not optional for an app that shows
+# remote images: without it Coil resolves an http(s) request to nothing — silently, with no error.
+# `:bbs1` depends on it and registers the fetcher on the ImageLoader it installs in `Bbs1App`.
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 # The fake `ImageLoader` engine, for tests whose layout depends on an image's size.
 coil-test = { module = "io.coil-kt.coil3:coil-test", version.ref = "coil" }
